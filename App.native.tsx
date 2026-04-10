@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, StatusBar } from 'react-native';
+import { View, StyleSheet, StatusBar, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { SplashScreen } from './src/screens/SplashScreen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LoginScreenOTP } from './src/screens/LoginScreenOTP';
 import { OnboardingInterests } from './src/screens/OnboardingInterests';
 import { OnboardingRole } from './src/screens/OnboardingRole';
@@ -13,12 +13,12 @@ import BottomNavigation from './src/components/BottomNavigation';
 import { useFonts } from 'expo-font';
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<'interests' | 'role' | 'complete'>('interests');
   const [activeTab, setActiveTab] = useState('home');
 
-  const [fontsLoaded, fontError] = useFonts({
+  const [fontsLoaded] = useFonts({
     'Poppins-Regular': require('./assets/fonts/Poppins-Regular.ttf'),
     'Poppins-Medium': require('./assets/fonts/Poppins-Medium.ttf'),
     'Poppins-SemiBold': require('./assets/fonts/Poppins-SemiBold.ttf'),
@@ -30,22 +30,52 @@ export default function App() {
   });
 
   useEffect(() => {
-    if (fontError) {
-      console.error('Error loading fonts:', fontError);
-    }
-  }, [fontError]);
+    const checkSession = async () => {
+      try {
+        const token = await AsyncStorage.getItem('userToken');
+        const onboardStatus = await AsyncStorage.getItem('onboardingComplete');
+        
+        if (token) {
+          setIsLoggedIn(true);
+          if (onboardStatus === 'true') {
+            setOnboardingStep('complete');
+          }
+        }
+      } catch (error) {
+        console.error('Error checking session:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    checkSession();
+  }, []);
 
-  const handleSplashComplete = () => setShowSplash(false);
-  const handleLogin = () => setIsLoggedIn(true);
+  const handleLogin = async (isNewUser: boolean) => {
+    try {
+      await AsyncStorage.setItem('userToken', 'dummy_token_123');
+      setIsLoggedIn(true);
+      if (!isNewUser) {
+        await AsyncStorage.setItem('onboardingComplete', 'true');
+        setOnboardingStep('complete');
+      } else {
+        setOnboardingStep('interests');
+      }
+    } catch (e) {
+      console.error('Failed to save login data');
+    }
+  };
   
   const handleInterestsComplete = () => setOnboardingStep('role');
-  const handleRoleComplete = () => setOnboardingStep('complete');
+  const handleRoleComplete = async () => {
+    try {
+      await AsyncStorage.setItem('onboardingComplete', 'true');
+    } catch (e) {
+      console.error('Failed to save onboarding data');
+    }
+    setOnboardingStep('complete');
+  };
 
   const renderContent = () => {
-    if (showSplash) {
-      return <SplashScreen onComplete={handleSplashComplete} />;
-    }
-
     if (!isLoggedIn) {
       return <LoginScreenOTP onLogin={handleLogin} />;
     }
@@ -76,10 +106,12 @@ export default function App() {
     );
   };
 
-  if (!fontsLoaded && !fontError) {
+  // We only block on loading the session, not the fonts (fonts will pop in when ready)
+  if (isLoading) {
     return (
-      <View style={[styles.container, { backgroundColor: '#fff' }]}>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <StatusBar barStyle="dark-content" />
+        <Text>Loading Zvth...</Text>
       </View>
     );
   }
@@ -106,4 +138,3 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
-

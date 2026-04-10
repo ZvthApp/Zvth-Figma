@@ -1,28 +1,84 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, FONTS, FONT_SIZES } from '../constants';
+import { COLORS, FONTS } from '../constants';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AppLogo } from '../components/AppLogo';
 
 interface LoginScreenOTPProps {
-  onLogin: () => void;
+  onLogin: (isNewUser: boolean) => void;
 }
 
 export const LoginScreenOTP: React.FC<LoginScreenOTPProps> = ({ onLogin }) => {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  
+  // State for UX and errors
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleSendOTP = () => {
-    if (phoneNumber.length === 10) {
+  // Validate Indian Phone Number: Starts with 6-9, exactly 10 digits
+  const isValidPhone = (number: string) => /^[6-9]\d{9}$/.test(number);
+
+  // Mock API: Send OTP
+  const mockSendOTP = async (number: string): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        // Mock failure if ends in 5
+        if (number.endsWith('5')) {
+          reject(new Error('Network error. Failed to send OTP.'));
+        } else {
+          resolve();
+        }
+      }, 1500);
+    });
+  };
+
+  // Mock API: Verify OTP & check user
+  const mockVerifyOTP = async (number: string, code: string): Promise<{ isNewUser: boolean }> => {
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        if (code !== '123456') { // Let's make 123456 the universal valid OTP for testing
+          reject(new Error('Invalid OTP code entered.'));
+        } else {
+          // If phone ends with 0 or 1, mock as existing user. Otherwise mock new user.
+          const isNewUser = !['0', '1'].includes(number.slice(-1));
+          resolve({ isNewUser });
+        }
+      }, 1500);
+    });
+  };
+
+  const handleSendOTP = async () => {
+    if (!isValidPhone(phoneNumber)) {
+      setErrorMessage('Please enter a valid Indian number starting with 6-9');
+      return;
+    }
+    setErrorMessage('');
+    setIsLoading(true);
+    try {
+      await mockSendOTP(phoneNumber);
       setStep('otp');
+    } catch (e: any) {
+      setErrorMessage(e.message || 'Failed to send OTP. Try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleVerifyOTP = () => {
-    if (otp.length === 6) {
-      onLogin();
+  const handleVerifyOTP = async () => {
+    if (otp.length !== 6) return;
+    setErrorMessage('');
+    setIsLoading(true);
+    try {
+      const response = await mockVerifyOTP(phoneNumber, otp);
+      onLogin(response.isNewUser);
+    } catch (e: any) {
+      setErrorMessage(e.message || 'Verification failed. Try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -31,12 +87,17 @@ export const LoginScreenOTP: React.FC<LoginScreenOTPProps> = ({ onLogin }) => {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
-            <View style={styles.logoCircle}>
-              <Text style={styles.logoText}>Z</Text>
-            </View>
-            <Text style={styles.title}>Welcome back</Text>
+            <AppLogo size={90} showText={false} />
+            <Text style={styles.title}>Welcome to Zvth</Text>
             <Text style={styles.subtitle}>Enter your details to continue</Text>
           </View>
+
+          {errorMessage !== '' && (
+            <View style={styles.errorContainer}>
+              <Ionicons name="warning" size={16} color={COLORS.neonOrange} />
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            </View>
+          )}
 
           {step === 'phone' ? (
             <View style={styles.inputContainer}>
@@ -51,14 +112,17 @@ export const LoginScreenOTP: React.FC<LoginScreenOTPProps> = ({ onLogin }) => {
                   keyboardType="phone-pad"
                   maxLength={10}
                   value={phoneNumber}
-                  onChangeText={setPhoneNumber}
+                  onChangeText={(text) => {
+                    setPhoneNumber(text.replace(/[^0-9]/g, ''));
+                    setErrorMessage('');
+                  }}
                   placeholderTextColor={COLORS.gray[400]}
                 />
               </View>
               <TouchableOpacity
-                style={[styles.button, phoneNumber.length !== 10 && styles.buttonDisabled]}
+                style={[styles.button, (!isValidPhone(phoneNumber) || isLoading) && styles.buttonDisabled]}
                 onPress={handleSendOTP}
-                disabled={phoneNumber.length !== 10}
+                disabled={!isValidPhone(phoneNumber) || isLoading}
               >
                 <LinearGradient
                   colors={[COLORS.electricCoral, COLORS.neonOrange]}
@@ -66,27 +130,36 @@ export const LoginScreenOTP: React.FC<LoginScreenOTPProps> = ({ onLogin }) => {
                   end={{ x: 1, y: 0 }}
                   style={styles.gradient}
                 >
-                  <Text style={styles.buttonText}>Send OTP</Text>
-                  <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
+                  {isLoading ? (
+                    <ActivityIndicator color={COLORS.white} />
+                  ) : (
+                    <>
+                      <Text style={styles.buttonText}>Send OTP</Text>
+                      <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
+                    </>
+                  )}
                 </LinearGradient>
               </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.inputContainer}>
-              <Text style={styles.label}>Enter 6-digit OTP</Text>
+              <Text style={styles.label}>Enter 6-digit OTP (use 123456)</Text>
               <TextInput
                 style={styles.otpInput}
                 placeholder="0 0 0 0 0 0"
                 keyboardType="number-pad"
                 maxLength={6}
                 value={otp}
-                onChangeText={setOtp}
+                onChangeText={(text) => {
+                  setOtp(text.replace(/[^0-9]/g, ''));
+                  setErrorMessage('');
+                }}
                 placeholderTextColor={COLORS.gray[400]}
               />
               <TouchableOpacity
-                style={[styles.button, otp.length !== 6 && styles.buttonDisabled]}
+                style={[styles.button, (otp.length !== 6 || isLoading) && styles.buttonDisabled]}
                 onPress={handleVerifyOTP}
-                disabled={otp.length !== 6}
+                disabled={otp.length !== 6 || isLoading}
               >
                 <LinearGradient
                   colors={[COLORS.electricCoral, COLORS.neonOrange]}
@@ -94,10 +167,14 @@ export const LoginScreenOTP: React.FC<LoginScreenOTPProps> = ({ onLogin }) => {
                   end={{ x: 1, y: 0 }}
                   style={styles.gradient}
                 >
-                  <Text style={styles.buttonText}>Verify & Login</Text>
+                  {isLoading ? (
+                    <ActivityIndicator color={COLORS.white} />
+                  ) : (
+                    <Text style={styles.buttonText}>Verify & Login</Text>
+                  )}
                 </LinearGradient>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.resendContainer} onPress={() => setStep('phone')}>
+              <TouchableOpacity style={styles.resendContainer} onPress={() => setStep('phone')} disabled={isLoading}>
                 <Text style={styles.resendText}>Didn't receive code? </Text>
                 <Text style={styles.resendBold}>Change Number</Text>
               </TouchableOpacity>
@@ -121,21 +198,7 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: 48,
-  },
-  logoCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    backgroundColor: COLORS.electricCoral,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  logoText: {
-    fontSize: 40,
-    fontWeight: 'bold',
-    color: COLORS.white,
+    marginBottom: 40,
   },
   title: {
     fontSize: 28,
@@ -147,6 +210,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.gray[500],
     fontFamily: FONTS.inter.regular,
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF5F5',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 24,
+    gap: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.neonOrange,
+  },
+  errorText: {
+    color: COLORS.neonOrange,
+    fontSize: 14,
+    fontFamily: FONTS.inter.medium,
+    flex: 1,
   },
   inputContainer: {
     width: '100%',

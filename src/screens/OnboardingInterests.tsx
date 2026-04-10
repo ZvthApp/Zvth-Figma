@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../constants';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AppLogo } from '../components/AppLogo';
 
 const { width } = Dimensions.get('window');
 
@@ -30,6 +31,7 @@ export const OnboardingInterests: React.FC<OnboardingInterestsProps> = ({ onComp
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
+        <AppLogo size={60} showText={false} />
         <Text style={styles.title}>What are you interested in?</Text>
         <Text style={styles.subtitle}>Choose 3 or more to personalize your feed</Text>
 
@@ -86,6 +88,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.poppins.bold,
     color: COLORS.gray[900],
     marginBottom: 8,
+    marginTop: 16,
   },
   subtitle: {
     fontSize: 16,

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../constants';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { AppLogo } from '../components/AppLogo';
 
 interface OnboardingRoleProps {
   onComplete: () => void;
@@ -15,6 +16,7 @@ export const OnboardingRole: React.FC<OnboardingRoleProps> = ({ onComplete }) =>
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
+        <AppLogo size={60} showText={false} />
         <Text style={styles.title}>Choose your role</Text>
         <Text style={styles.subtitle}>You can change this anytime in settings</Text>
 
@@ -76,6 +78,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.poppins.bold,
     color: COLORS.gray[900],
     marginBottom: 8,
+    marginTop: 16,
     textAlign: 'center',
   },
   subtitle: {
